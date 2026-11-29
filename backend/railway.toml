@@ -1,7 +1,8 @@
-# Servicio "api" con un volumen montado en /app/data/contratos y PostgreSQL con pgvector.
+# Servicio "api" + PostgreSQL con pgvector. Crea un segundo servicio "cron" con la misma imagen,
+# Cron Schedule "0 13 * * 1" (lunes 7:00 en Chihuahua) y Start Command "python -m app.cli alertas".
 [build]
 builder = "DOCKERFILE"
-dockerfilePath = "Dockerfile"
+dockerfilePath = "backend/Dockerfile"
 
 [deploy]
 healthcheckPath = "/api/v1/salud"

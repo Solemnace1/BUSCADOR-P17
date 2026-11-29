@@ -8,6 +8,7 @@ con la liga a su fuente oficial. Después arma una colección y una alerta de ej
 """
 
 import json
+import os
 from pathlib import Path
 
 from sqlalchemy import select, text
@@ -18,7 +19,7 @@ from app.models import AlertaTema, Articulo, Coleccion, ColeccionElemento, Despa
 from app.security import hashear
 
 CONTRASENA_DEMO = "Demo-Buscador-2026"
-CORPUS = Path(__file__).resolve().parent.parent / "data" / "corpus.json"
+CORPUS = Path(os.environ.get("CORPUS_JSON") or Path(__file__).resolve().parent.parent / "data" / "corpus.json")
 TABLAS = ["aviso_alerta", "alerta_tema", "coleccion_elemento", "coleccion", "busqueda", "auditoria", "sesion",
           "acceso_recurso", "usuario", "despacho"]
 

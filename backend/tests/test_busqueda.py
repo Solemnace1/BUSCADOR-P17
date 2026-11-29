@@ -189,6 +189,8 @@ def test_texto_citas_y_resumen():
     assert len(extracto(largo)) <= 420
     assert extracto("Una sola frase sin punto final") == "Una sola frase sin punto final"
     assert resumir("RUBRO", "Texto. Segunda.") == ("Texto. Segunda.", "extracto")
+    # Si la tesis tiene "Criterio jurídico", el extracto empieza ahí
+    assert extracto("Hechos: Pasó algo.\nCriterio jurídico: El juez debe hacer X.\nJustificación: Larga.") == "El juez debe hacer X."
     # La IA no puede inventar artículos ni cifras que no están en el texto
     assert not _fiel("Aplica el artículo 167 del CNPP y la tesis dice algo más largo que esto.", "texto sin números")
     assert _fiel("El juez debe justificar por qué otras medidas cautelares no bastan para el caso.", "medidas cautelares")

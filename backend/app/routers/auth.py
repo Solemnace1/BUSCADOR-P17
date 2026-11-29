@@ -85,7 +85,7 @@ async def _fallo(db, usuario: Usuario, cli, motivo: str) -> None:
         try:
             await correo.enviar(
                 usuario.correo,
-                "Contratos P17: tu cuenta se bloqueó temporalmente",
+                "Buscador P17: tu cuenta se bloqueó temporalmente",
                 f"<p>Detectamos {s.fallos_para_bloqueo} intentos fallidos de acceso. Tu cuenta quedó "
                 f"bloqueada {s.minutos_bloqueo} minutos. Si no fuiste tú, cambia tu contraseña.</p>",
             )
@@ -275,7 +275,7 @@ async def recuperar(datos: Recuperar, db: DB, cli: ClienteInfo):
         try:
             await correo.enviar(
                 usuario.correo,
-                "Contratos P17: restablecer contraseña",
+                "Buscador P17: restablecer contraseña",
                 f'<p>Para restablecer tu contraseña entra aquí (válido 30 minutos):</p><p><a href="{enlace}">'
                 "Restablecer contraseña</a></p><p>Si no lo pediste, ignora este correo.</p>",
             )

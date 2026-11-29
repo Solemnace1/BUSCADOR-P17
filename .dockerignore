@@ -1,0 +1,10 @@
+.venv
+__pycache__
+.pytest_cache
+.coverage
+tests
+.env
+frontend
+**/node_modules
+.git
+herramientas

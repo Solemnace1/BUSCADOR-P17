@@ -91,7 +91,7 @@ class Expedientes(Conector):
                 subtitulo=" · ".join(x for x in [", ".join(e.get("clientes") or []), organo] if x),
                 fragmento=f"Etapa: {e.get('etapa', '').replace('_', ' ')} · Estado: {e.get('estado', '')}",
                 relevancia=max(60, 92 - 4 * i), url=f"{self.web}/expedientes/{e['id']}" if self.web else None,
-                etiquetas=[e.get("materia", "")],
+                etiquetas=[e.get("materia", "").capitalize()],
             ))
         return salida
 

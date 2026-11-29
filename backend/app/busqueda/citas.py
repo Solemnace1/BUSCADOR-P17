@@ -40,7 +40,7 @@ def tesis_ficha(t) -> str:
         f"Registro digital: {t.registro}",
         f"Instancia: {t.instancia}",
         t.epoca,
-        f"Materia(s): {', '.join(m.capitalize() for m in t.materias) or '-'}",
+        f"Materia(s): {', '.join({'comun': 'Común'}.get(m, m.capitalize()) for m in t.materias) or '-'}",
         f"Tesis: {t.clave}",
         f"Fuente: {t.fuente}",
         f"Tipo: {'Jurisprudencia' if t.tipo == 'jurisprudencia' else 'Aislada'}",
@@ -54,4 +54,5 @@ def articulo(a) -> str:
     reforma = fecha_larga(a.ultima_reforma)
     medio = "el Periódico Oficial del Estado" if a.ambito == "chihuahua" else "el Diario Oficial de la Federación"
     nota = f" (texto vigente; última reforma publicada en {medio} el {reforma})" if reforma else ""
-    return f"Artículo {a.numero} de{'l' if not a.ley_nombre.lower().startswith('la ') else ''} {a.ley_nombre}{nota}."
+    de = "de la" if a.ley_nombre.split()[0].lower() in ("constitución", "ley") else "del"
+    return f"Artículo {a.numero} {de} {a.ley_nombre}{nota}."

@@ -25,6 +25,8 @@ from app.busqueda.texto import fragmento, normalizar
 from app.models import Articulo, Tesis, TipoTesis
 
 FUENTES = ("tesis", "articulo", "expediente", "contrato")
+MATERIAS = {"comun": "Común", "administrativa": "Administrativa", "constitucional": "Constitucional", "penal": "Penal", "civil": "Civil",
+            "familiar": "Familiar", "laboral": "Laboral"}
 
 LEYES_ALIAS = {
     "constitucion": "CPEUM", "constitucional": "CPEUM", "cpeum": "CPEUM",
@@ -128,7 +130,7 @@ def _tesis_resultado(t: Tesis, q: str, puntos: float) -> Resultado:
     return Resultado(orden=puntos,
         fuente="tesis", id=str(t.id), titulo=t.rubro, subtitulo=f"{t.clave} · {t.instancia} · {t.epoca}",
         resumen=t.resumen, resumen_origen=t.resumen_origen, fragmento=fragmento(t.texto, q), relevancia=relevancia,
-        etiquetas=[("Jurisprudencia" if t.tipo == TipoTesis.jurisprudencia else "Aislada"), *[m.capitalize() for m in t.materias]],
+        etiquetas=[("Jurisprudencia" if t.tipo == TipoTesis.jurisprudencia else "Aislada"), *[MATERIAS.get(m, m.capitalize()) for m in t.materias]],
         url=t.fuente_url, cita=citas.tesis_escrito(t),
     )
 

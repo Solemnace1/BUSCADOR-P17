@@ -19,6 +19,11 @@ MAX = 420
 
 
 def extracto(texto: str, maximo: int = MAX) -> str:
+    # En las tesis de la Undécima y Duodécima Épocas el criterio va en su propio apartado:
+    # es lo que más le sirve a quien busca, así que el extracto empieza ahí.
+    m = re.search(r"Criterio jurídico:\s*(.+?)(?:\n\s*Justificación:|$)", texto, re.S)
+    if m:
+        texto = m.group(1)
     salida = ""
     for o in oraciones(texto):
         if salida and len(salida) + len(o) + 1 > maximo:
