@@ -1,0 +1,34 @@
+name: Actualizar corpus
+
+# Descarga las publicaciones oficiales (SCJN, Cámara de Diputados y Congreso del Estado de
+# Chihuahua), arma data/corpus.json y lo guarda en el repositorio. Se corre a mano.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  corpus:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Descargar publicaciones oficiales
+        run: |
+          mkdir -p /tmp/fuentes
+          S=https://www.scjn.gob.mx/sites/default/files/comunicacion_digital
+          for f in $(python -c "from herramientas.corpus_oficial import SEMANAS; print(' '.join(SEMANAS.values()))"); do
+            curl -fsS -m 120 -o /tmp/fuentes/$(basename $f) "$S/$f"; done
+          for l in CPEUM CNPP CPF; do curl -fsS -m 120 -o /tmp/fuentes/$l.pdf "https://www.diputados.gob.mx/LeyesBiblio/pdf/$l.pdf"; done
+          curl -fsS -m 120 -o /tmp/fuentes/CPCHIH.pdf https://www.congresochihuahua2.gob.mx/biblioteca/codigos/archivosCodigos/64.pdf
+      - name: Armar data/corpus.json
+        run: |
+          pip install -q pymupdf
+          python herramientas/corpus_oficial.py /tmp/fuentes data/corpus.json
+      - name: Guardar
+        run: |
+          git config user.name "P17"; git config user.email "Solemnace1@users.noreply.github.com"
+          git add data/corpus.json
+          git diff --cached --quiet || (git commit -m "Actualizar corpus desde publicaciones oficiales" && git push)

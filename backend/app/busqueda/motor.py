@@ -58,13 +58,18 @@ def cobertura(consulta: list[str], texto_norm: str) -> float:
 
 
 def puntuar(q: str, texto_norm: str, rubro_norm: str, similitud: float) -> int:
+    return min(99, round(puntaje(q, texto_norm, rubro_norm, similitud)))
+
+
+def puntaje(q: str, texto_norm: str, rubro_norm: str, similitud: float) -> float:
+    """Puntaje sin tope (para ordenar); la relevancia que se muestra se topa en 99."""
     ws = palabras(q)
     cov = cobertura(ws, texto_norm)
     sem = max(0.0, min(1.0, similitud / 0.5))
     frase = normalizar(q)
     bono = 0.15 if len(frase) > 6 and frase in texto_norm else 0.0
-    bono += 0.1 * cobertura(ws, rubro_norm)
-    return max(1, min(99, round(100 * (0.55 * cov + 0.4 * sem + bono))))
+    bono += 0.2 * cobertura(ws, rubro_norm)
+    return max(1.0, 100 * (0.55 * cov + 0.4 * sem + bono))
 
 
 @dataclass
@@ -97,6 +102,7 @@ class Resultado:
     url: str | None = None
     cita: str | None = None
     resumen_origen: str | None = None
+    orden: float = 0.0  # puntaje sin tope, solo para ordenar
 
 
 def referencia_directa(q: str) -> tuple[str, str] | tuple[str, int] | None:
@@ -117,8 +123,9 @@ def referencia_directa(q: str) -> tuple[str, str] | tuple[str, int] | None:
     return None
 
 
-def _tesis_resultado(t: Tesis, q: str, relevancia: int) -> Resultado:
-    return Resultado(
+def _tesis_resultado(t: Tesis, q: str, puntos: float) -> Resultado:
+    relevancia = 100 if puntos == 1000 else min(99, round(puntos))
+    return Resultado(orden=puntos,
         fuente="tesis", id=str(t.id), titulo=t.rubro, subtitulo=f"{t.clave} · {t.instancia} · {t.epoca}",
         resumen=t.resumen, resumen_origen=t.resumen_origen, fragmento=fragmento(t.texto, q), relevancia=relevancia,
         etiquetas=[("Jurisprudencia" if t.tipo == TipoTesis.jurisprudencia else "Aislada"), *[m.capitalize() for m in t.materias]],
@@ -126,8 +133,9 @@ def _tesis_resultado(t: Tesis, q: str, relevancia: int) -> Resultado:
     )
 
 
-def _articulo_resultado(a: Articulo, q: str, relevancia: int) -> Resultado:
-    return Resultado(
+def _articulo_resultado(a: Articulo, q: str, puntos: float) -> Resultado:
+    relevancia = 100 if puntos == 1000 else min(99, round(puntos))
+    return Resultado(orden=puntos,
         fuente="articulo", id=str(a.id), titulo=f"Artículo {a.numero} · {a.ley_nombre}", subtitulo=a.ubicacion or a.ley,
         resumen=None, fragmento=fragmento(a.texto, q), relevancia=relevancia,
         etiquetas=[a.ley, "Chihuahua" if a.ambito == "chihuahua" else "Federal"], url=a.fuente_url, cita=citas.articulo(a),
@@ -183,24 +191,24 @@ async def buscar_corpus(db: AsyncSession, q: str, f: Filtros) -> list[Resultado]
     if ref and ref[0] == "registro" and "tesis" in f.fuentes:
         t = await db.scalar(select(Tesis).where(Tesis.registro == ref[1], Tesis.eliminado_en.is_(None)))
         if t:
-            salida.append(_tesis_resultado(t, q, 100))
+            salida.append(_tesis_resultado(t, q, 1000))
             directos.add(t.id)
     elif ref and "articulo" in f.fuentes:
         a = await db.scalar(select(Articulo).where(Articulo.ley == ref[0], func.lower(Articulo.numero) == str(ref[1]).lower()))
         if a:
-            salida.append(_articulo_resultado(a, q, 100))
+            salida.append(_articulo_resultado(a, q, 1000))
             directos.add(a.id)
 
     vec = (await vectorizar([q], tipo="query"))[0]
     if "tesis" in f.fuentes:
         for t, sim in await _candidatos(db, Tesis, _filtrar_tesis(select(Tesis), f), q, vec):
             if t.id not in directos:
-                r = puntuar(q, t.texto_busqueda, normalizar(t.rubro), sim)
-                salida.append(_tesis_resultado(t, q, r))
+                salida.append(_tesis_resultado(t, q, puntaje(q, t.texto_busqueda, normalizar(t.rubro), sim)))
     if "articulo" in f.fuentes and not any(getattr(f, k) for k in ("instancia", "epoca", "anio", "tipo")):
         for a, sim in await _candidatos(db, Articulo, _filtrar_articulos(select(Articulo), f), q, vec):
             if a.id not in directos:
-                salida.append(_articulo_resultado(a, q, puntuar(q, a.texto_busqueda, normalizar(a.ubicacion or ""), sim)))
+                epigrafe = a.texto.split("\n", 1)[0] if len(a.texto.split("\n", 1)[0]) < 140 else ""
+                salida.append(_articulo_resultado(a, q, puntaje(q, a.texto_busqueda, normalizar(f"{a.ubicacion or ''} {epigrafe}"), sim)))
     return salida
 
 
@@ -214,7 +222,7 @@ class Respuesta:
     limite: int
 
 
-UMBRAL = 25
+UMBRAL = 35
 
 
 async def buscar(db: AsyncSession, q: str, f: Filtros, pagina: int = 1, limite: int = 20) -> Respuesta:
@@ -226,10 +234,10 @@ async def buscar(db: AsyncSession, q: str, f: Filtros, pagina: int = 1, limite: 
         externos, _, fallas = await buscar_externos(q, f.fuentes)
     todos = [r for r in locales if r.relevancia >= UMBRAL] + [
         Resultado(fuente=h.fuente, id=h.id, titulo=h.titulo, subtitulo=h.subtitulo, resumen=None, fragmento=h.fragmento,
-                  relevancia=h.relevancia, etiquetas=[e for e in h.etiquetas if e], url=h.url)
+                  relevancia=h.relevancia, etiquetas=[e for e in h.etiquetas if e], url=h.url, orden=float(h.relevancia))
         for h in externos
     ]
-    todos.sort(key=lambda r: (-r.relevancia, r.fuente, r.titulo))
+    todos.sort(key=lambda r: (-r.orden, r.fuente, r.titulo))
     por_fuente = {k: sum(1 for r in todos if r.fuente == k) for k in FUENTES}
     ini = (pagina - 1) * limite
     return Respuesta(todos[ini : ini + limite], len(todos), por_fuente, fallas, pagina, limite)

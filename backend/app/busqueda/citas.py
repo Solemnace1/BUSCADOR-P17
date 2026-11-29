@@ -30,7 +30,8 @@ def _organo(instancia: str) -> str:
 def tesis_escrito(t) -> str:
     tipo = "la jurisprudencia" if t.tipo == "jurisprudencia" else "la tesis aislada"
     fuente = t.fuente.rstrip(".")
-    return (f"Sirve de apoyo {tipo} {t.clave}, emitida por {_organo(t.instancia)}, publicada en {fuente}, "
+    articulo = "el " if fuente.lower().startswith("semanario") else "la " if fuente.lower().startswith("gaceta") else ""
+    return (f"Sirve de apoyo {tipo} {t.clave}, emitida por {_organo(t.instancia)}, publicada en {articulo}{fuente}, "
             f"{t.epoca}, registro digital {t.registro}, de rubro: \"{t.rubro.rstrip('.')}.\"")
 
 
