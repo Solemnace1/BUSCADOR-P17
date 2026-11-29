@@ -1,0 +1,25 @@
+name: sondeo
+on:
+  push:
+    branches: [sondeo]
+jobs:
+  sjf:
+    runs-on: ubuntu-latest
+    steps:
+      - name: API de tesis
+        run: |
+          B=https://sjf2.scjn.gob.mx/services/sjftesismicroservice/api/public
+          for u in "$B/tesis/2022194" "$B/tesis?page=0&size=2" ; do
+            echo "=== GET $u"; curl -sS -m 30 -A "Mozilla/5.0" -H "Accept: application/json" -w "\nHTTP %{http_code}\n" "$u" | head -c 4000; echo; done
+          echo "=== POST search"
+          curl -sS -m 30 -A "Mozilla/5.0" -H "Content-Type: application/json" -X POST "$B/tesis?page=0&size=2" -d '{}' -w "\nHTTP %{http_code}\n" | head -c 3000; echo
+      - name: Bundle de la app
+        run: |
+          curl -sS -m 30 -A "Mozilla/5.0" https://sjf2.scjn.gob.mx/ | head -c 1500; echo
+          for js in $(curl -sS -m 30 -A "Mozilla/5.0" https://sjf2.scjn.gob.mx/ | grep -oE 'src="[^"]+\.js"' | sed 's/src="//;s/"//'); do
+            echo "=== $js"; curl -sS -m 60 -A "Mozilla/5.0" "https://sjf2.scjn.gob.mx/$js" | grep -oE '.{0,60}(sjftesismicroservice|api/public)[^"'"'"' ]{0,100}' | sort -u | head -60; done
+      - name: Leyes
+        run: |
+          for u in https://www.diputados.gob.mx/LeyesBiblio/pdf/CPEUM.pdf https://www.diputados.gob.mx/LeyesBiblio/pdf/CNPP.pdf https://www.diputados.gob.mx/LeyesBiblio/pdf/CPF.pdf https://www.congresochihuahua.gob.mx/biblioteca/codigos/ ; do
+            echo "=== $u"; curl -sS -m 60 -A "Mozilla/5.0" -o /tmp/x -w "HTTP %{http_code} %{size_download} %{content_type}\n" "$u"; done
+          curl -sS -m 60 -A "Mozilla/5.0" https://www.congresochihuahua.gob.mx/biblioteca/codigos/ | grep -oiE 'href="[^"]*"[^<]{0,80}(penal|Penal|PENAL)' | head -20
