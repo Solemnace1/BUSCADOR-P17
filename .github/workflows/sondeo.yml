@@ -1,25 +1,40 @@
-name: sondeo
+name: fuentes
 on:
   push:
     branches: [sondeo]
+permissions:
+  contents: write
 jobs:
-  sjf:
+  bajar:
     runs-on: ubuntu-latest
     steps:
-      - name: API de tesis
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Descargar publicaciones oficiales y extraer texto
         run: |
-          B=https://sjf2.scjn.gob.mx/services/sjftesismicroservice/api/public
-          for u in "$B/tesis/2022194" "$B/tesis?page=0&size=2" ; do
-            echo "=== GET $u"; curl -sS -m 30 -A "Mozilla/5.0" -H "Accept: application/json" -w "\nHTTP %{http_code}\n" "$u" | head -c 4000; echo; done
-          echo "=== POST search"
-          curl -sS -m 30 -A "Mozilla/5.0" -H "Content-Type: application/json" -X POST "$B/tesis?page=0&size=2" -d '{}' -w "\nHTTP %{http_code}\n" | head -c 3000; echo
-      - name: Bundle de la app
+          pip install -q pymupdf
+          mkdir -p fuentes pdf
+          S=https://www.scjn.gob.mx/sites/default/files/comunicacion_digital
+          for f in 2026-11/Tesis_publicacion_semanal_6_11_2026 2026-10/Tesis_publicacion_semanal_9_10_2026 2026-05/Tesis_publicacion_semanal_29_05_2026 \
+                   2025-11/Tesis_publicacion_semanal_21_11_2025 2025-08/Tesis_publicacion_semanal_22_08_2025 2025-06/Tesis_publicacion_semanal_20_06_2025 \
+                   2025-06/Tesis_publicacion_semanal_06_06_2025 2024-08/Tesis_publicacion_semanal_23_8_2024_0; do
+            n=$(basename $f); curl -sS -m 120 -o pdf/$n.pdf -w "$n %{http_code} %{size_download}\n" "$S/$f.pdf"; done
+          D=https://www.diputados.gob.mx/LeyesBiblio/pdf
+          for l in CPEUM CNPP CPF; do curl -sS -m 120 -o pdf/$l.pdf -w "$l %{http_code} %{size_download}\n" "$D/$l.pdf"; done
+          curl -sS -m 60 https://www.congresochihuahua.gob.mx/biblioteca/codigos/ -o fuentes/chihuahua_codigos.html
+          python - <<'PY'
+          import fitz, pathlib
+          for p in pathlib.Path("pdf").glob("*.pdf"):
+              try:
+                  d = fitz.open(p)
+              except Exception as e:
+                  print("no se pudo abrir", p, e); continue
+              pathlib.Path("fuentes", p.stem + ".txt").write_text("\n\f\n".join(pg.get_text() for pg in d), encoding="utf-8")
+              print(p.stem, d.page_count)
+          PY
+          ls -la fuentes
+      - name: Guardar en la rama fuentes
         run: |
-          curl -sS -m 30 -A "Mozilla/5.0" https://sjf2.scjn.gob.mx/ | head -c 1500; echo
-          for js in $(curl -sS -m 30 -A "Mozilla/5.0" https://sjf2.scjn.gob.mx/ | grep -oE 'src="[^"]+\.js"' | sed 's/src="//;s/"//'); do
-            echo "=== $js"; curl -sS -m 60 -A "Mozilla/5.0" "https://sjf2.scjn.gob.mx/$js" | grep -oE '.{0,60}(sjftesismicroservice|api/public)[^"'"'"' ]{0,100}' | sort -u | head -60; done
-      - name: Leyes
-        run: |
-          for u in https://www.diputados.gob.mx/LeyesBiblio/pdf/CPEUM.pdf https://www.diputados.gob.mx/LeyesBiblio/pdf/CNPP.pdf https://www.diputados.gob.mx/LeyesBiblio/pdf/CPF.pdf https://www.congresochihuahua.gob.mx/biblioteca/codigos/ ; do
-            echo "=== $u"; curl -sS -m 60 -A "Mozilla/5.0" -o /tmp/x -w "HTTP %{http_code} %{size_download} %{content_type}\n" "$u"; done
-          curl -sS -m 60 -A "Mozilla/5.0" https://www.congresochihuahua.gob.mx/biblioteca/codigos/ | grep -oiE 'href="[^"]*"[^<]{0,80}(penal|Penal|PENAL)' | head -20
+          git config user.name "P17"; git config user.email "Solemnace1@users.noreply.github.com"
+          git checkout --orphan fuentes && git rm -rq --cached . && git add fuentes && git commit -qm "Texto de publicaciones oficiales (SCJN y Cámara de Diputados)" && git push -f origin fuentes
