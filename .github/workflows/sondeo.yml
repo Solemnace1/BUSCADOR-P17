@@ -22,7 +22,7 @@ jobs:
             n=$(basename $f); curl -sS -m 120 -o pdf/$n.pdf -w "$n %{http_code} %{size_download}\n" "$S/$f.pdf"; done
           D=https://www.diputados.gob.mx/LeyesBiblio/pdf
           for l in CPEUM CNPP CPF; do curl -sS -m 120 -o pdf/$l.pdf -w "$l %{http_code} %{size_download}\n" "$D/$l.pdf"; done
-          curl -sS -m 60 https://www.congresochihuahua.gob.mx/biblioteca/codigos/ -o fuentes/chihuahua_codigos.html
+          curl -sS -m 120 -o pdf/CPCHIH.pdf -w "CPCHIH %{http_code} %{size_download}\n" https://www.congresochihuahua2.gob.mx/biblioteca/codigos/archivosCodigos/64.pdf
           python - <<'PY'
           import fitz, pathlib
           for p in pathlib.Path("pdf").glob("*.pdf"):
